@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Empathy Engine</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#06060e;--s1:#10101f;--s2:#16162a;--s3:#1c1c34;
+  --b1:rgba(255,255,255,0.07);--b2:rgba(255,255,255,0.13);
+  --tx:#eaeaf6;--mu:#9090b0;--mu2:#55556a;
+  --ac:#7c6af7;--ac2:#c084fc;
+  --ec:#9090b0;--eg:rgba(144,144,176,0.15);
+}
+html,body{min-height:100vh}
+body{font-family:'Space Grotesk',sans-serif;background:var(--bg);color:var(--tx);overflow-x:hidden}
+
+/* ── canvas ── */
+#cv{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.45}
+
+/* ── orbs ── */
+.orb{position:fixed;border-radius:50%;filter:blur(90px);pointer-events:none;z-index:0}
+.o1{width:500px;height:500px;background:radial-gradient(circle,rgba(124,106,247,.15) 0%,transparent 70%);top:-180px;left:-120px;animation:od 22s ease-in-out infinite alternate}
+.o2{width:420px;height:420px;background:radial-gradient(circle,rgba(192,132,252,.12) 0%,transparent 70%);bottom:-120px;right:-120px;animation:od 18s ease-in-out infinite alternate-reverse}
+.o3{width:360px;height:360px;background:radial-gradient(circle,var(--eg) 0%,transparent 70%);top:45%;left:45%;transform:translate(-50%,-50%);transition:background 1.2s}
+@keyframes od{0%{transform:translate(0,0)}50%{transform:translate(30px,-20px)}100%{transform:translate(-20px,40px)}}
+
+/* ── page ── */
+.page{position:relative;z-index:1;max-width:860px;margin:0 auto;padding:60px 24px 100px}
+
+/* ── header ── */
+header{text-align:center;margin-bottom:60px}
+.logo-wrap{position:relative;display:inline-block;margin-bottom:24px}
+.ring{position:absolute;border-radius:50%;border:1px solid;top:50%;left:50%;transform:translate(-50%,-50%);animation:rng 3s ease-out infinite}
+.ring:nth-child(1){width:110px;height:110px;border-color:rgba(124,106,247,.4);animation-delay:0s}
+.ring:nth-child(2){width:150px;height:150px;border-color:rgba(124,106,247,.2);animation-delay:1s}
+.ring:nth-child(3){width:190px;height:190px;border-color:rgba(124,106,247,.08);animation-delay:2s}
+@keyframes rng{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}40%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.35)}}
+.logo-box{position:relative;z-index:1;width:76px;height:76px;background:var(--s2);border:1px solid var(--b2);border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:34px;animation:lf 5s ease-in-out infinite}
+@keyframes lf{0%,100%{transform:translateY(0) rotate(0)}35%{transform:translateY(-7px) rotate(-2deg)}70%{transform:translateY(-3px) rotate(2deg)}}
+h1{font-size:clamp(2rem,5.5vw,3rem);font-weight:800;letter-spacing:-.04em;background:linear-gradient(135deg,#fff 20%,var(--ac2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.sub{margin-top:12px;color:var(--mu);font-size:.92rem}
+
+/* ── waveform ── */
+.wf{display:flex;align-items:center;justify-content:center;gap:3px;height:38px;margin:20px auto 0}
+.wb{width:3px;border-radius:99px;background:var(--ec);transition:background .6s;animation:wd 1.4s ease-in-out infinite}
+.wb:nth-child(1){--h:8px;animation-delay:0s}.wb:nth-child(2){--h:18px;animation-delay:.1s}.wb:nth-child(3){--h:28px;animation-delay:.2s}
+.wb:nth-child(4){--h:20px;animation-delay:.3s}.wb:nth-child(5){--h:34px;animation-delay:.15s}.wb:nth-child(6){--h:22px;animation-delay:.25s}
+.wb:nth-child(7){--h:30px;animation-delay:.05s}.wb:nth-child(8){--h:16px;animation-delay:.35s}.wb:nth-child(9){--h:26px;animation-delay:.18s}
+.wb:nth-child(10){--h:22px;animation-delay:.28s}.wb:nth-child(11){--h:34px;animation-delay:.08s}.wb:nth-child(12){--h:18px;animation-delay:.38s}
+.wb:nth-child(13){--h:28px;animation-delay:.22s}.wb:nth-child(14){--h:14px;animation-delay:.12s}.wb:nth-child(15){--h:8px;animation-delay:.32s}
+@keyframes wd{0%,100%{height:4px;opacity:.28}50%{height:var(--h,14px);opacity:1}}
+.wf.idle .wb{animation-play-state:paused;height:4px;opacity:.18}
+.wf.active .wb{animation-play-state:running}
+
+/* ── main card ── */
+.card{background:var(--s1);border:1px solid var(--b1);border-radius:22px;padding:36px;position:relative;overflow:hidden}
+.gstrip{position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--ec),transparent);opacity:.8;transition:background .6s}
+
+/* ── label ── */
+.lbl{font-size:.68rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--mu2);margin-bottom:10px}
+
+/* ── textarea ── */
+textarea{width:100%;background:var(--s2);border:1px solid var(--b1);border-radius:12px;padding:16px 18px;color:var(--tx);font-family:'JetBrains Mono',monospace;font-size:.87rem;line-height:1.75;resize:vertical;min-height:120px;outline:none;transition:border-color .3s,box-shadow .3s,background .3s}
+textarea:focus{border-color:var(--ec);background:var(--s3);box-shadow:0 0 0 4px var(--eg)}
+textarea::placeholder{color:var(--mu2)}
+.char-row{display:flex;justify-content:space-between;align-items:center;margin-top:7px}
+.cc-num{font-size:.7rem;color:var(--mu2);font-family:'JetBrains Mono',monospace}
+.hint{font-size:.68rem;color:var(--mu2)}
+
+/* ── chips ── */
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.chip{background:var(--s2);border:1px solid var(--b1);border-radius:999px;padding:5px 13px;font-size:.74rem;color:var(--mu);cursor:pointer;transition:all .2s;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.chip:hover{border-color:var(--ec);color:var(--tx);transform:translateY(-2px)}
+
+/* ── buttons ── */
+.btn-row{display:flex;gap:12px;margin-top:26px}
+.btn{flex:1;padding:14px 20px;border-radius:12px;font-family:'Space Grotesk',sans-serif;font-size:.87rem;font-weight:600;cursor:pointer;border:none;position:relative;overflow:hidden;transition:all .25s cubic-bezier(.34,1.56,.64,1)}
+.btn:active{transform:scale(.97)!important}
+.btn-p{background:linear-gradient(135deg,var(--ac),var(--ac2));color:#fff;box-shadow:0 4px 24px rgba(124,106,247,.3)}
+.btn-p:hover{transform:translateY(-2px);box-shadow:0 10px 36px rgba(124,106,247,.45)}
+.btn-s{background:var(--s2);border:1px solid var(--b2);color:var(--mu)}
+.btn-s:hover{transform:translateY(-2px);color:var(--tx)}
+.btn:disabled{opacity:.4;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+
+/* ── divider ── */
+.div{height:1px;background:linear-gradient(90deg,transparent,var(--b2),transparent);margin:30px 0}
+
+/* ── result ── */
+#result{display:none}
+#result.show{display:block;animation:fu .5s cubic-bezier(.16,1,.3,1) both}
+@keyframes fu{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── emotion hero ── */
+.ehero{display:flex;align-items:center;gap:18px;padding:20px;background:var(--s2);border:1px solid var(--b1);border-radius:16px;margin-bottom:20px;position:relative;overflow:hidden;transition:border-color .6s}
+.ehero::before{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 70% 100% at 0% 50%,var(--eg),transparent);transition:background .8s}
+.eemoji{font-size:3.2rem;line-height:1;position:relative;z-index:1;animation:ep .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes ep{from{transform:scale(.2) rotate(-30deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
+.emeta{position:relative;z-index:1}
+.ename{font-size:1.7rem;font-weight:700;letter-spacing:-.02em;line-height:1;transition:color .5s}
+.edesc{font-size:.8rem;color:var(--mu);margin-top:5px}
+.edata{font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--mu2);margin-top:4px}
+
+/* ── intensity ── */
+.int-block{margin-bottom:20px}
+.int-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.int-val{font-family:'JetBrains Mono',monospace;font-size:.84rem;font-weight:500;color:var(--ec);transition:color .5s}
+.bar-track{height:5px;background:var(--s3);border-radius:99px;overflow:visible;position:relative}
+.bar-fill{height:100%;border-radius:99px;background:var(--ec);width:0;transition:width 1s cubic-bezier(.34,1.56,.64,1),background .5s;position:relative}
+.bar-fill::after{content:'';position:absolute;right:-2px;top:50%;width:10px;height:10px;border-radius:50%;background:var(--ec);transform:translateY(-50%);box-shadow:0 0 10px 2px var(--ec);transition:background .5s}
+
+/* ── param grid ── */
+.pg{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:20px}
+@media(min-width:520px){.pg{grid-template-columns:repeat(4,1fr)}}
+.pc{background:var(--s2);border:1px solid var(--b1);border-radius:14px;padding:15px 14px;transition:border-color .3s,transform .3s;animation:pp .4s cubic-bezier(.34,1.56,.64,1) both}
+.pc:nth-child(1){animation-delay:.00s}.pc:nth-child(2){animation-delay:.06s}.pc:nth-child(3){animation-delay:.12s}.pc:nth-child(4){animation-delay:.18s}
+@keyframes pp{from{opacity:0;transform:scale(.85) translateY(8px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.pc:hover{border-color:var(--ec);transform:translateY(-2px)}
+.pi{font-size:.95rem;margin-bottom:7px}
+.pn{font-size:.65rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mu2)}
+.pv{font-family:'JetBrains Mono',monospace;font-size:1.35rem;font-weight:500;margin-top:4px}
+.pa{font-size:.72rem;color:var(--mu2);margin-top:3px}
+
+/* ── audio block ── */
+.ablock{background:var(--s2);border:1px solid var(--b1);border-radius:14px;padding:18px;margin-bottom:18px;display:none}
+.ablock.show{display:block;animation:fu .4s cubic-bezier(.16,1,.3,1) both}
+.ahdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.attl{font-size:.68rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mu2)}
+.abadge{font-size:.65rem;padding:3px 9px;background:var(--s3);border:1px solid var(--b1);border-radius:99px;color:var(--mu);font-family:'JetBrains Mono',monospace}
+audio{width:100%;border-radius:8px;accent-color:var(--ac)}
+.ameta{font-size:.7rem;color:var(--mu2);margin-top:7px;font-family:'JetBrains Mono',monospace}
+.adl{margin-top:10px;display:none}
+.adl a{font-size:.7rem;color:var(--ec);font-family:'JetBrains Mono',monospace;text-decoration:none;border:1px solid var(--ec);padding:4px 12px;border-radius:6px}
+.speak-btn{margin-top:10px;background:transparent;border:1px solid var(--ec);color:var(--ec);padding:6px 14px;border-radius:8px;font-size:.74rem;cursor:pointer;font-family:'Space Grotesk',sans-serif;display:none;transition:all .2s}
+.speak-btn:hover{background:var(--eg)}
+
+/* ── status bar ── */
+.status-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+.status-pill{font-size:.65rem;font-family:'JetBrains Mono',monospace;padding:4px 10px;border-radius:5px;border:1px solid var(--b1);background:var(--s2);color:var(--mu2);display:flex;align-items:center;gap:5px}
+.sdot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.sdot.ok{background:#22c55e}.sdot.no{background:#f87171}
+
+/* ── legend ── */
+.legend{margin-top:44px;background:var(--s1);border:1px solid var(--b1);border-radius:22px;padding:28px 32px}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:9px;margin-top:14px}
+.li{display:flex;align-items:center;gap:8px;padding:10px 13px;border:1px solid var(--b1);border-radius:11px;background:var(--s2);cursor:pointer;transition:all .2s}
+.li:hover{transform:translateY(-2px);border-color:var(--b2)}
+.ldot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.lname{font-size:.78rem;font-weight:500}
+.lrate{font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--mu2);margin-left:auto}
+
+/* ── toast ── */
+#toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(60px);background:rgba(16,16,32,.96);border:1px solid var(--b2);border-radius:12px;padding:12px 22px;font-size:.82rem;color:var(--tx);opacity:0;transition:all .3s cubic-bezier(.34,1.56,.64,1);z-index:999;white-space:nowrap;backdrop-filter:blur(16px)}
+#toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,.2);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:middle;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media(max-width:600px){.page{padding:32px 16px 80px}.card{padding:24px 18px}.btn-row{flex-direction:column}.legend{padding:20px 18px}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="o1 orb"></div><div class="o2 orb"></div><div class="o3 orb"></div>
+
+<div class="page">
+  <header>
+    <div class="logo-wrap">
+      <div class="ring"></div><div class="ring"></div><div class="ring"></div>
+      <div class="logo-box">🎙️</div>
+    </div>
+    <h1>Empathy Engine</h1>
+    <p class="sub">Emotionally intelligent TTS · 8 emotions · Real-time voice synthesis</p>
+    <div class="wf idle" id="wf">
+      <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+      <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+      <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+      <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+      <div class="wb"></div><div class="wb"></div><div class="wb"></div>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="gstrip" id="gstrip"></div>
+
+    <!-- Status pills -->
+    <div class="status-bar">
+      <div class="status-pill"><div class="sdot {% if has_vader %}ok{% else %}no{% endif %}"></div>VADER NLP</div>
+      <div class="status-pill"><div class="sdot {% if has_gtts %}ok{% else %}no{% endif %}"></div>gTTS</div>
+      <div class="status-pill" id="wsapi-pill"><div class="sdot ok"></div>Web Speech API</div>
+    </div>
+
+    <div class="lbl">Input your text</div>
+    <textarea id="ti" maxlength="2000" placeholder="Type anything here… I'll detect the emotion and speak it aloud."></textarea>
+    <div class="char-row">
+      <span class="cc-num"><span id="cc">0</span>/2000</span>
+      <span class="hint">Ctrl+Enter to synthesize</span>
+    </div>
+
+    <div style="margin-top:18px">
+      <div class="lbl">Try a sample</div>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-s" id="btn-analyze" onclick="doAnalyze()">🔍 Analyze</button>
+      <button class="btn btn-p" id="btn-synth"   onclick="doSynth()">🔊 Synthesize Speech</button>
+    </div>
+
+    <div id="result">
+      <div class="div"></div>
+
+      <div class="ehero" id="ehero">
+        <div class="eemoji" id="eemoji">😐</div>
+        <div class="emeta">
+          <div class="ename" id="ename">Neutral</div>
+          <div class="edesc" id="edesc">Clear, measured delivery</div>
+          <div class="edata" id="edata">—</div>
+        </div>
+      </div>
+
+      <div class="int-block">
+        <div class="int-row">
+          <span class="lbl" style="margin:0">Emotional intensity</span>
+          <span class="int-val" id="ival">0%</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill" id="bfill"></div></div>
+      </div>
+
+      <div class="pg">
+        <div class="pc"><div class="pi">⏩</div><div class="pn">Rate</div><div class="pv" id="prate">1.00×</div><div class="pa" id="prate-a">—</div></div>
+        <div class="pc"><div class="pi">🎵</div><div class="pn">Pitch</div><div class="pv" id="ppitch">1.00×</div><div class="pa" id="ppitch-a">—</div></div>
+        <div class="pc"><div class="pi">🔊</div><div class="pn">Volume</div><div class="pv" id="pvol">1.00×</div><div class="pa" id="pvol-a">—</div></div>
+        <div class="pc"><div class="pi">⏸️</div><div class="pn">Pauses</div><div class="pv" id="ppause">1.0×</div><div class="pa" id="ppause-a">—</div></div>
+      </div>
+
+      <div class="ablock" id="ablock">
+        <div class="ahdr">
+          <div class="attl">🎵 Generated Audio</div>
+          <div class="abadge" id="abadge">—</div>
+        </div>
+        <audio id="aplayer" controls></audio>
+        <div class="ameta" id="ameta"></div>
+        <div class="adl" id="adl"><a id="adl-link" href="#" download>⬇ Download audio</a></div>
+        <button class="speak-btn" id="speak-btn" onclick="reSpeakWeb()">🔊 Speak Again (Web API)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="lbl">Emotion profiles</div>
+    <div class="lgrid" id="lgrid"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ─── STAR CANVAS ─────────────────────────────── */
+(function(){
+  const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+  let S=[],W,H;
+  function init(){
+    W=cv.width=innerWidth;H=cv.height=innerHeight;
+    S=Array.from({length:80},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.1+.2,sp:Math.random()*.12+.02,op:Math.random()*.5+.1,ph:Math.random()*Math.PI*2,spd:Math.random()*.015+.004}));
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    S.forEach(s=>{s.ph+=s.spd;const o=s.op*(.7+.3*Math.sin(s.ph));ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(255,255,255,${o})`;ctx.fill();s.y-=s.sp;if(s.y<-2){s.y=H+2;s.x=Math.random()*W;}});
+    requestAnimationFrame(draw);
+  }
+  init();draw();addEventListener('resize',init);
+})();
+
+/* ─── EMOTION PROFILES (client-side copy) ──────── */
+const EP = {{ emotions | tojson }};
+
+const SAMPLES=[
+  {text:"This is absolutely amazing! I cannot believe how wonderful everything turned out!",em:"joyful"},
+  {text:"Why does this keep failing? I am so frustrated with this broken system.",em:"frustrated"},
+  {text:"The quarterly report is available for review in the shared folder.",em:"neutral"},
+  {text:"Could you help me understand why this might not be working correctly?",em:"inquisitive"},
+  {text:"Wow, I never expected that! What a completely shocking surprise!",em:"surprised"},
+  {text:"Please take a deep breath and relax. Everything is going to be just fine.",em:"calm"},
+  {text:"I am a bit worried about the deadline, there might be some serious issues.",em:"concerned"},
+  {text:"Things are going quite well today, looking forward to the meeting.",em:"positive"},
+];
+
+/* ─── BUILD CHIPS ──────────────────────────────── */
+const chipsEl=document.getElementById('chips');
+SAMPLES.forEach(s=>{
+  const el=document.createElement('div');el.className='chip';
+  el.textContent=`${EP[s.em]?.emoji??''} ${s.text.substring(0,36)}…`;
+  el.onclick=()=>{document.getElementById('ti').value=s.text;document.getElementById('cc').textContent=s.text.length;};
+  chipsEl.appendChild(el);
+});
+
+/* ─── BUILD LEGEND ─────────────────────────────── */
+const lgEl=document.getElementById('lgrid');
+Object.entries(EP).forEach(([k,p])=>{
+  const el=document.createElement('div');el.className='li';
+  el.innerHTML=`<div class="ldot" style="background:${p.color}"></div><span>${p.emoji}</span><span class="lname">${p.label}</span><span class="lrate">${(p.rate||1).toFixed(2)}×</span>`;
+  const s=SAMPLES.find(x=>x.em===k);
+  if(s) el.onclick=()=>{document.getElementById('ti').value=s.text;document.getElementById('cc').textContent=s.text.length;};
+  lgEl.appendChild(el);
+});
+
+/* ─── CHAR COUNTER ─────────────────────────────── */
+document.getElementById('ti').addEventListener('input',function(){document.getElementById('cc').textContent=this.value.length;});
+document.getElementById('ti').addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){doSynth();}});
+
+/* ─── THEME ────────────────────────────────────── */
+function setTheme(color){
+  const hex=color.replace('#','');
+  const r=parseInt(hex.slice(0,2),16),g=parseInt(hex.slice(2,4),16),b=parseInt(hex.slice(4,6),16);
+  document.documentElement.style.setProperty('--ec',color);
+  document.documentElement.style.setProperty('--eg',`rgba(${r},${g},${b},.2)`);
+  const wf=document.getElementById('wf');
+  wf.classList.remove('idle');wf.classList.add('active');
+  setTimeout(()=>{wf.classList.remove('active');wf.classList.add('idle');},3500);
+}
+
+/* ─── SHOW RESULT ──────────────────────────────── */
+function showResult(e){
+  setTheme(e.color);
+  const emoji=document.getElementById('eemoji');
+  emoji.style.animation='none';requestAnimationFrame(()=>{emoji.style.animation='';emoji.textContent=e.emoji;});
+  document.getElementById('ename').textContent=e.label;
+  document.getElementById('ename').style.color='var(--ec)';
+  document.getElementById('edesc').textContent=e.description;
+  document.getElementById('edata').textContent=`compound: ${(e.vader_compound||0).toFixed(4)} · intensity: ${e.intensity_pct}%`;
+  document.getElementById('ival').textContent=e.intensity_pct+'%';
+  const bar=document.getElementById('bfill');bar.style.width='0';
+  setTimeout(()=>bar.style.width=e.intensity_pct+'%',60);
+  const vp=e.vocal_params;
+  const arr=(v,lo,hi)=>v>hi?'▲ elevated':v<lo?'▼ reduced':'→ normal';
+  document.getElementById('prate').textContent=`${vp.rate.toFixed(2)}×`;
+  document.getElementById('ppitch').textContent=`${vp.pitch.toFixed(2)}×`;
+  document.getElementById('pvol').textContent=`${vp.volume.toFixed(2)}×`;
+  document.getElementById('ppause').textContent=`${vp.pause_factor.toFixed(1)}×`;
+  document.getElementById('prate-a').textContent=arr(vp.rate,.95,1.05);
+  document.getElementById('ppitch-a').textContent=arr(vp.pitch,.95,1.05);
+  document.getElementById('pvol-a').textContent=arr(vp.volume,.95,1.05);
+  document.getElementById('ppause-a').textContent=arr(vp.pause_factor,.9,1.1);
+  const res=document.getElementById('result');
+  res.classList.remove('show');requestAnimationFrame(()=>res.classList.add('show'));
+}
+
+/* ─── ANALYZE ──────────────────────────────────── */
+async function doAnalyze(){
+  const text=document.getElementById('ti').value.trim();
+  if(!text){toast('Please enter some text first.');return;}
+  setLoading('btn-analyze',true,'🔍 Analyzing…');
+  try{
+    const r=await fetch('/analyze',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+    const d=await r.json();
+    if(d.error){toast('❌ '+d.error);return;}
+    showResult(d.emotion);
+    document.getElementById('ablock').classList.remove('show');
+    toast('✅ Emotion detected: '+d.emotion.label);
+  }catch(err){
+    console.error(err);
+    toast('❌ Cannot reach server. Is python app.py running?');
+  }finally{
+    setLoading('btn-analyze',false,'🔍 Analyze');
+  }
+}
+
+/* ─── SYNTHESIZE ───────────────────────────────── */
+let _lastText='',_lastEmotion=null;
+
+async function doSynth(){
+  const text=document.getElementById('ti').value.trim();
+  if(!text){toast('Please enter some text first.');return;}
+  _lastText=text;
+  setLoading('btn-synth',true,'🔊 Generating…');
+  document.getElementById('wf').classList.replace('idle','active');
+  try{
+    const r=await fetch('/synthesize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+    if(!r.ok){throw new Error('HTTP '+r.status);}
+    const d=await r.json();
+    if(d.error){toast('❌ '+d.error);return;}
+    _lastEmotion=d.emotion;
+    showResult(d.emotion);
+    loadAudio(d.audio_url, d.emotion);
+  }catch(err){
+    console.error('Synthesize error:',err);
+    toast('❌ Server error. Trying Web Speech API fallback…');
+    // Fallback: use browser Web Speech API
+    try{
+      const ed=await analyzeLocally(text);
+      _lastEmotion=ed;
+      showResult(ed);
+      speakWeb(text,ed);
+    }catch(e2){toast('❌ All speech methods failed: '+e2.message);}
+  }finally{
+    setLoading('btn-synth',false,'🔊 Synthesize Speech');
+  }
+}
+
+function loadAudio(url, emotion){
+  const player=document.getElementById('aplayer');
+  player.style.display='block';
+  player.pause();player.src='';player.src=url;player.load();
+  const ab=document.getElementById('ablock');
+  ab.classList.remove('show');requestAnimationFrame(()=>ab.classList.add('show'));
+  document.getElementById('abadge').textContent=url.endsWith('.mp3')?'gTTS — Google':'Tone Generator';
+  document.getElementById('ameta').textContent=`${emotion.label} · ${emotion.intensity_pct}% intensity · ${emotion.vocal_params.rate.toFixed(2)}× rate`;
+  const dlEl=document.getElementById('adl'),dlLink=document.getElementById('adl-link');
+  dlLink.href=url;dlLink.download=url.split('/').pop();dlEl.style.display='block';
+  document.getElementById('speak-btn').style.display='none';
+  player.onplay=()=>document.getElementById('wf').classList.replace('idle','active');
+  player.onpause=player.onended=()=>document.getElementById('wf').classList.replace('active','idle');
+  player.play().catch(()=>toast('Press ▶ to play'));
+  setTimeout(()=>document.getElementById('wf').classList.replace('active','idle'),8000);
+}
+
+/* ─── WEB SPEECH API FALLBACK ──────────────────── */
+function speakWeb(text,emotion){
+  if(!('speechSynthesis' in window)){toast('Web Speech API not supported.');return;}
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  const vp=emotion.vocal_params;
+  u.rate=Math.max(0.1,Math.min(10,vp.rate));
+  u.pitch=Math.max(0,Math.min(2,vp.pitch));
+  u.volume=Math.max(0,Math.min(1,vp.volume));
+  u.lang='en-US';
+  u.onstart=()=>{
+    document.getElementById('wf').classList.replace('idle','active');
+    const ab=document.getElementById('ablock');
+    ab.classList.remove('show');requestAnimationFrame(()=>ab.classList.add('show'));
+    document.getElementById('aplayer').style.display='none';
+    document.getElementById('adl').style.display='none';
+    document.getElementById('abadge').textContent='Web Speech API';
+    document.getElementById('ameta').textContent=`${emotion.label} · ${emotion.intensity_pct}% · Rate:${vp.rate.toFixed(2)}× Pitch:${vp.pitch.toFixed(2)}×`;
+    document.getElementById('speak-btn').style.display='inline-block';
+    toast('🔊 Speaking via browser Web Speech API…');
+  };
+  u.onend=()=>document.getElementById('wf').classList.replace('active','idle');
+  u.onerror=(e)=>toast('Speech error: '+e.error);
+  window.speechSynthesis.speak(u);
+}
+
+function reSpeakWeb(){if(_lastText&&_lastEmotion)speakWeb(_lastText,_lastEmotion);}
+
+/* ─── LOCAL ANALYSIS (for fallback) ───────────── */
+async function analyzeLocally(text){
+  const tl=text.toLowerCase();
+  const scores={};
+  for(const [em,p] of Object.entries(EP)){scores[em]=(p.keys||p.keywords||[]).filter(k=>tl.includes(k)).length;}
+  const posW=['good','great','love','happy','best','amazing','excellent','wonderful'];
+  const negW=['bad','hate','awful','terrible','sad','angry','horrible','worst'];
+  const pos=posW.filter(w=>tl.includes(w)).length;
+  const neg=negW.filter(w=>tl.includes(w)).length;
+  let compound=(pos-neg)/Math.max(pos+neg,1);
+  const hasQ=text.includes('?'),hasEx=text.includes('!');
+  const best=Object.entries(scores).reduce((a,b)=>b[1]>a[1]?b:a,['neutral',0]);
+  let emotion=best[1]>0?best[0]:null;
+  if(!emotion){
+    if(hasQ&&compound>0.2)emotion='inquisitive';
+    else if(hasEx&&compound>0.5)emotion='joyful';
+    else if(compound>=0.5)emotion='joyful';
+    else if(compound>=0.1)emotion='positive';
+    else if(compound<=-0.5)emotion='frustrated';
+    else if(compound<=-0.1)emotion='concerned';
+    else if(hasQ)emotion='inquisitive';
+    else emotion='neutral';
+  }
+  const p=EP[emotion];
+  const intensity=Math.min(Math.abs(compound)*1.5+best[1]*0.1,1.0);
+  const scale=0.5+intensity*0.5;
+  return {
+    emotion,label:p.label,emoji:p.emoji,color:p.color,description:p.desc||p.description,
+    intensity:parseFloat(intensity.toFixed(3)),intensity_pct:Math.round(intensity*100),
+    vader_compound:parseFloat(compound.toFixed(4)),
+    vocal_params:{
+      rate:parseFloat((1+(p.rate-1)*scale).toFixed(3)),
+      pitch:parseFloat((1+(p.pitch-1)*scale).toFixed(3)),
+      volume:parseFloat((1+(p.vol||p.volume-0||1)-1)*scale+1).toFixed(3)||1,
+      pause_factor:p.pause||p.pause_factor||1
+    }
+  };
+}
+
+/* ─── HELPERS ──────────────────────────────────── */
+function setLoading(id,on,label){
+  const b=document.getElementById(id);if(!b)return;
+  b.disabled=on;b.innerHTML=on?`<span class="spin"></span>${label}`:label;
+}
+let _tt;
+function toast(msg){
+  const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');
+  clearTimeout(_tt);_tt=setTimeout(()=>el.classList.remove('show'),4000);
+}
+
+/* Check Web Speech support */
+if(!('speechSynthesis' in window)){
+  const pill=document.getElementById('wsapi-pill');
+  if(pill){pill.querySelector('.sdot').className='sdot no';}
+}
+</script>
+</body>
+</html>
